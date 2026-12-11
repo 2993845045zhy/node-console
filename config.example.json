@@ -1,0 +1,17 @@
+{
+  "port": 3000,
+  "metrics_port": 3021,
+  "public_url": "",
+  "ssh_user": "your-linux-user",
+  "model_port": 8080,
+  "model_unit": "",
+  "windows_model_task": "",
+  "model_remote_url": "",
+  "model_api_key": "",
+  "strata_enabled": false,
+  "cockpit_url": "",
+  "netdata_url": "",
+  "mounts": [],
+  "password_hash": "",
+  "secret_key": ""
+}

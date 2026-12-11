@@ -1,0 +1,1 @@
+"""Node private workstation console."""
