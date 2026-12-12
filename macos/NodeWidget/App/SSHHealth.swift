@@ -46,6 +46,41 @@ struct SSHStats {
     }
 }
 
+
+struct TailProbe {
+    let route: String
+    let ms: Double
+
+    static func target(_ raw: String?) -> String? {
+        guard let value = raw?.lowercased(), !value.isEmpty else { return nil }
+        if value.hasSuffix(".ts.net"), value.count <= 253,
+           value.range(of: #"^[a-z0-9][a-z0-9.-]*\.ts\.net$"#, options: .regularExpression) != nil {
+            return value
+        }
+        let parts = value.split(separator: ".", omittingEmptySubsequences: false)
+        let numbers = parts.compactMap { UInt8($0) }
+        guard parts.count == 4, numbers.count == 4, numbers[0] == 100,
+              (64...127).contains(numbers[1]), numbers.map({ String($0) }).joined(separator: ".") == value else { return nil }
+        return value
+    }
+
+    init?(_ text: String) {
+        let words = text.split(whereSeparator: { $0.isWhitespace })
+        guard words.count == 2 else { return nil }
+        let value = String(words[1])
+        let units = [("ms", 1.0), ("µs", 0.001), ("us", 0.001), ("ns", 0.000001), ("s", 1000.0)]
+        guard let (unit, factor) = units.first(where: { value.hasSuffix($0.0) }),
+              let amount = Double(value.dropLast(unit.count)), amount.isFinite, amount >= 0 else { return nil }
+        ms = amount * factor
+        let path = String(words[0])
+        if path == "direct" { route = "直连" }
+        else if path == "peer" { route = "节点中继" }
+        else if path.hasPrefix("DERP("), path.hasSuffix(")") {
+            route = "DERP 中继 · " + path.dropFirst(5).dropLast().uppercased()
+        } else { route = "路径未知" }
+    }
+}
+
 #if !STATS_ONLY
 import SwiftUI
 import Network
@@ -278,13 +313,17 @@ private struct EndpointPanel: View {
     @State private var local: NetworkReport.Rates?
     @State private var remote: NetworkReport.Rates?
     @State private var pathLabel = "检测中"
+    @State private var reportedIP: String?
     @State private var serverLabel = "检测中"
 
     var body: some View {
-        HStack(spacing: 20) {
-            endpoint("这台 Mac", symbol: "laptopcomputer", status: pathLabel, rates: local)
-            Divider().frame(height: 46)
-            endpoint("工作站", symbol: "server.rack", status: serverLabel, rates: remote)
+        VStack(spacing: 13) {
+            HStack(spacing: 20) {
+                endpoint("这台 Mac", symbol: "laptopcomputer", status: pathLabel, rates: local)
+                Divider().frame(height: 46)
+                endpoint("工作站", symbol: "server.rack", status: serverLabel, rates: remote)
+            }
+            TailscaleLink(target: TailProbe.target(server.origin.host) ?? reportedIP, sleeping: sleeping)
         }
         .task(id: sleeping) { await watchLocal() }
         .task(id: sleeping) { await watchRemote() }
@@ -344,6 +383,7 @@ private struct EndpointPanel: View {
                 guard !Task.isCancelled else { return }
                 if report.fresh(at: .now) {
                     remote = report.network
+                    reportedIP = TailProbe.target(report.tailscale?.ip)
                     serverLabel = report.tailscale?.online.map { $0 ? "Tailscale 在线" : "Tailscale 离线" } ?? "遥测可达"
                 } else {
                     serverLabel = "数据已过期"
@@ -356,6 +396,84 @@ private struct EndpointPanel: View {
                 else { serverLabel = "遥测不可用" }
             }
             do { try await Task.sleep(for: .seconds(10)) } catch { return }
+        }
+    }
+}
+
+private struct TailscaleLink: View {
+    let target: String?
+    let sleeping: Bool
+    @State private var result: TailProbe?
+    @State private var history: [Double] = []
+    @State private var note = "检测中…"
+    @State private var help = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "network").foregroundStyle(NodePalette.muted)
+            Text("Tailscale").fontWeight(.semibold)
+            if let result {
+                Text(result.route)
+                    .foregroundStyle(result.route == "直连" ? NodePalette.success : NodePalette.warning)
+                Spacer()
+                Text("往返").foregroundStyle(NodePalette.muted)
+                Text(latency(result.ms)).monospacedDigit()
+                if !history.isEmpty {
+                    Text("近 \(history.count) 次均值").foregroundStyle(NodePalette.muted)
+                    Text(latency(history.reduce(0, +) / Double(history.count))).monospacedDigit()
+                }
+            } else {
+                Text(note).foregroundStyle(NodePalette.muted)
+                Spacer()
+            }
+            Button { help.toggle() } label: { Image(systemName: "info.circle") }
+                .buttonStyle(.plain).foregroundStyle(NodePalette.muted)
+                .accessibilityLabel("Tailscale 检测说明")
+                .popover(isPresented: $help) {
+                    Text("在 Mac 安装 Tailscale 后，从工程目录运行 ./install-tail-probe.sh。每 30 秒向工作站执行一次 Tailscale ping，最多两次探测，显示最后成功的路径和往返延迟。均值仅统计本轮最近 10 次成功结果。检测可能促成直连。此路径与 SSH 响应分开统计。")
+                        .fixedSize(horizontal: false, vertical: true).frame(width: 310).padding(18)
+                }
+        }
+        .task(id: sleeping ? nil : target) {
+            result = nil
+            history = []
+            guard !sleeping, let target else { note = "等待工作站 Tailscale 地址"; return }
+            note = "检测中…"
+            while !Task.isCancelled {
+                let text = await probe(target)
+                guard !Task.isCancelled else { return }
+                result = TailProbe(text)
+                if let result {
+                    history = Array((history + [result.ms]).suffix(10))
+                } else {
+                    switch text {
+                    case "script": note = "待安装检测脚本"
+                    case "missing": note = "未找到 Tailscale CLI"
+                    case "timeout": note = "探测超时"
+                    default: note = "未取得链路数据"
+                    }
+                }
+                do { try await Task.sleep(for: .seconds(30)) } catch { return }
+            }
+        }
+    }
+
+    private func latency(_ ms: Double) -> String {
+        ms < 1 ? "<1 ms" : String(format: "%.0f ms", ms)
+    }
+
+    private func probe(_ host: String) async -> String {
+        guard let folder = try? FileManager.default.url(for: .applicationScriptsDirectory, in: .userDomainMask, appropriateFor: nil, create: false),
+              let task = try? NSUserUnixTask(url: folder.appendingPathComponent("node-tail-ping")) else { return "script" }
+        let pipe = Pipe()
+        task.standardOutput = pipe.fileHandleForWriting
+        return await withCheckedContinuation { continuation in
+            task.execute(withArguments: [host]) { error in
+                pipe.fileHandleForWriting.closeFile()
+                let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                let response = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+                continuation.resume(returning: error == nil ? response : "script")
+            }
         }
     }
 }

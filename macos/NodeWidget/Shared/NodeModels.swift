@@ -150,7 +150,10 @@ struct NetworkReport: Decodable {
         }
     }
 
-    struct Tailnet: Decodable { let online: Bool? }
+    struct Tailnet: Decodable {
+        let online: Bool?
+        let ip: String?
+    }
     let network: Rates?
     let tailscale: Tailnet?
     let updated: Double

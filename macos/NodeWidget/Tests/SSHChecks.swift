@@ -17,6 +17,16 @@ enum SSHChecks {
         precondition(gap.outages == 0 && gap.downSeconds == 0)
         let empty = SSHStats([], now: now)
         precondition(empty.average == nil && empty.successRate == nil)
-        print("SSH history checks passed")
+        precondition(TailProbe.target("node.example.ts.net") != nil)
+        precondition(TailProbe.target("100.64.0.1") != nil)
+        precondition(TailProbe.target("100.128.0.1") == nil)
+        precondition(TailProbe.target("example.com") == nil)
+        precondition(TailProbe.target("-c.ts.net") == nil)
+        precondition(TailProbe("direct 24ms")?.route == "直连")
+        precondition(TailProbe("DERP(tok) 132ms")?.route == "DERP 中继 · TOK")
+        precondition(TailProbe("peer 1.2s")?.ms == 1200)
+        precondition(TailProbe("direct 500µs")?.ms == 0.5)
+        precondition(TailProbe("timeout") == nil)
+        print("SSH and Tailscale checks passed")
     }
 }

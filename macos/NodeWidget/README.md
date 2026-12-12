@@ -47,7 +47,19 @@ Apple 的 [App Groups 共享容器](https://developer.apple.com/documentation/Bu
 
 开启应用底部的监测开关后，可以并排查看两端的下载和上传速率。Mac 每 2 秒计算一次本机启用的 en 系列网卡流量，并显示系统当前网络路径。工作站每 10 秒左右通过已登录的 HTTPS 接口读取服务器网卡流量及 Tailscale 运行状态。Mac 的采样数据不会上传。
 
-这些读数是整台设备正在传输的数据量，不能用来推断宽带上限或 SSH 独占流量。0 B/s 表示本次未观测到流量，横线表示数据缺失、过期或网卡刚切换。工作站遥测请求失败时，本机和 SSH 检测继续运行。Tailscale 的状态来自工作站最近的报告，不区分直连和中继。
+这些读数是整台设备正在传输的数据量，不能用来推断宽带上限或 SSH 独占流量。0 B/s 表示本次未观测到流量，横线表示数据缺失、过期或网卡刚切换。工作站遥测请求失败时，本机和 SSH 检测继续运行。工作站旁的 Tailscale 在线状态来自服务器报告，实际连接路径由 Mac 单独检测。
+
+### Tailscale 链路
+
+在 Mac 上安装并登录 Tailscale。要显示直连、DERP 区域或节点中继以及实际往返延迟，请在 `macos/NodeWidget` 目录检查并安装可选的用户脚本。它通过 macOS 的 NSUserUnixTask 在应用沙盒外调用本机 Tailscale CLI，不需要管理员权限。仅在开启「网络与 SSH」时运行。
+
+```bash
+./install-tail-probe.sh "/Applications/Node Console.app"
+```
+
+如果应用在其他位置，请传入实际路径。脚本装到当前用户的 `~/Library/Application Scripts/<应用标识>/node-tail-ping`，删除该文件即可卸载。未安装时其余功能不受影响。CLI 支持标准 Tailscale.app 及常用 Homebrew 安装路径。
+
+应用优先使用当前工作站的 .ts.net 名称或 Tailscale IPv4，否则从登录后的遥测读取工作站的 Tailscale IPv4。每轮最多探测两次，使用最后一次成功响应，避免把初次中继误判为持续中继。探测本身可能促成直连。均值只包含本次打开面板以来最近 10 轮成功响应，休眠或关闭监测时重置。未收到响应时不推断路径，也不计为 SSH 断联。
 
 ### SSH 连接质量
 
