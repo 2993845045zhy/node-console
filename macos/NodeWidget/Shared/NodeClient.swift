@@ -125,10 +125,20 @@ final class NodeClient {
         guard (300..<400).contains(result.statusCode) else { throw NodeError.authentication }
     }
 
-    func telemetry(using backend: NodeBackend) async throws -> NodeSnapshot {
+    private func telemetryData(using backend: NodeBackend) async throws -> Data {
         let (data, response) = try await request(backend.telemetryPath)
         if [301, 302, 303, 307, 308, 401, 403].contains(response.statusCode) { throw NodeError.authentication }
         guard response.statusCode == 200 else { throw NodeError.unavailable }
+        return data
+    }
+
+    func networkReport(using backend: NodeBackend) async throws -> NetworkReport {
+        let data = try await telemetryData(using: backend)
+        return try JSONDecoder().decode(NetworkReport.self, from: data)
+    }
+
+    func telemetry(using backend: NodeBackend) async throws -> NodeSnapshot {
+        let data = try await telemetryData(using: backend)
         guard let payload = try? JSONDecoder().decode(NodeTelemetry.self, from: data) else {
             throw NodeError.invalidResponse
         }

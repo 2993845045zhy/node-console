@@ -49,6 +49,7 @@ struct SSHStats {
 #if !STATS_ONLY
 import SwiftUI
 import Network
+import Darwin
 import AppKit
 
 // One read-only greeting check. All completion paths run on the main queue.
@@ -93,6 +94,7 @@ private final class SSHGreeting {
 
 struct SSHHealth: View {
     let host: String
+    let server: NodeConnection
     @State private var enabled: Bool
     @State private var sleeping = false
     @State private var stats: SSHStats
@@ -106,7 +108,8 @@ struct SSHHealth: View {
         UserDefaults.standard.removeObject(forKey: key(host) + ".on")
     }
 
-    init(host: String) {
+    init(host: String, server: NodeConnection) {
+        self.server = server
         self.host = host
         let key = Self.key(host)
         let data = UserDefaults.standard.data(forKey: key) ?? Data()
@@ -151,12 +154,12 @@ struct SSHHealth: View {
         VStack(alignment: .leading, spacing: 15) {
             HStack(spacing: 9) {
                 Image(systemName: "terminal").foregroundStyle(NodePalette.muted)
-                Text("SSH 连接质量").font(.system(size: 14, weight: .semibold))
+                Text("网络与 SSH").font(.system(size: 14, weight: .semibold))
                 Button { info.toggle() } label: { Image(systemName: "info.circle") }
                     .buttonStyle(.plain).foregroundStyle(NodePalette.muted)
                     .accessibilityLabel("查看检测说明")
                     .popover(isPresented: $info) {
-                        Text("检测 \(host):22 的 SSH 问候响应，超时 5 秒，不发送账号或密码。响应耗时包含地址解析、建连及服务响应。\n\n最近 24 小时内，从成功变为失败记一次断联。时长从首次失败估算到恢复或最后一次检测。应用退出、休眠和暂停期间不计。\n\n检测失败也可能是 SSH 服务未启动或端口不同，不代表已有会话一定掉线。")
+                        Text("上下行为两端网卡的实际流量，不是带宽上限或 SSH 专属流量。Mac 每 2 秒采样，工作站每 10 秒读取一次。\n\n检测 \(host):22 的 SSH 问候响应，超时 5 秒，不发送账号或密码。响应耗时包含地址解析、建连及服务响应。\n\n最近 24 小时内，从成功变为失败记一次断联。时长从首次失败估算到恢复或最后一次检测。应用退出、休眠和暂停期间不计。\n\n检测失败也可能是 SSH 服务未启动或端口不同，不代表已有会话一定掉线。")
                             .frame(width: 300).fixedSize(horizontal: false, vertical: true).padding(18)
                     }
                 if let latest {
@@ -170,6 +173,8 @@ struct SSHHealth: View {
                     .controlSize(.small).tint(NodePalette.accent)
             }
             if enabled {
+                EndpointPanel(server: server, sleeping: sleeping)
+                Divider()
                 HStack(spacing: 8) {
                     metric("最近响应", latest?.milliseconds.map { "\($0) ms" } ?? "—")
                     metric("平均响应", stats.average.map { "\($0) ms" } ?? "—")
@@ -226,6 +231,132 @@ struct SSHHealth: View {
             Text(label).foregroundStyle(NodePalette.muted)
             Text(value).font(.system(size: 17, weight: .semibold)).monospacedDigit()
         }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+// Exclude tunnel and loopback traffic so VPN packets are not counted twice.
+private struct LinkCounters {
+    let time = ProcessInfo.processInfo.systemUptime
+    var interfaces: [String: (UInt32, UInt32)] = [:]
+
+    init() {
+        var head: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&head) == 0, let head else { return }
+        defer { freeifaddrs(head) }
+        var cursor: UnsafeMutablePointer<ifaddrs>? = head
+        while let item = cursor {
+            let entry = item.pointee
+            cursor = entry.ifa_next
+            guard entry.ifa_addr?.pointee.sa_family == UInt8(AF_LINK),
+                  entry.ifa_flags & UInt32(IFF_UP) != 0,
+                  let data = entry.ifa_data else { continue }
+            let name = String(cString: entry.ifa_name)
+            guard name.hasPrefix("en") else { continue }
+            let counters = data.assumingMemoryBound(to: if_data.self).pointee
+            interfaces[name] = (counters.ifi_ibytes, counters.ifi_obytes)
+        }
+    }
+
+    func rates(since previous: LinkCounters) -> NetworkReport.Rates? {
+        let seconds = time - previous.time
+        guard seconds > 0, seconds < 6, !interfaces.isEmpty,
+              interfaces.keys == previous.interfaces.keys else { return nil }
+        var rx = 0.0, tx = 0.0
+        for (name, current) in interfaces {
+            guard let last = previous.interfaces[name],
+                  current.0 >= last.0, current.1 >= last.1 else { return nil }
+            rx += Double(current.0 - last.0)
+            tx += Double(current.1 - last.1)
+        }
+        return .init(rx: rx / seconds, tx: tx / seconds)
+    }
+}
+
+private struct EndpointPanel: View {
+    let server: NodeConnection
+    let sleeping: Bool
+    @State private var local: NetworkReport.Rates?
+    @State private var remote: NetworkReport.Rates?
+    @State private var pathLabel = "检测中"
+    @State private var serverLabel = "检测中"
+
+    var body: some View {
+        HStack(spacing: 20) {
+            endpoint("这台 Mac", symbol: "laptopcomputer", status: pathLabel, rates: local)
+            Divider().frame(height: 46)
+            endpoint("工作站", symbol: "server.rack", status: serverLabel, rates: remote)
+        }
+        .task(id: sleeping) { await watchLocal() }
+        .task(id: sleeping) { await watchRemote() }
+    }
+
+    private func endpoint(_ title: String, symbol: String, status: String, rates: NetworkReport.Rates?) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 7) {
+                Image(systemName: symbol).foregroundStyle(NodePalette.muted)
+                Text(title).fontWeight(.semibold)
+                Spacer()
+                Text(status).foregroundStyle(NodePalette.muted)
+            }
+            HStack(spacing: 8) {
+                speed("下载", direction: "arrow.down", value: rates?.rx)
+                speed("上传", direction: "arrow.up", value: rates?.tx)
+            }
+        }.frame(maxWidth: .infinity)
+    }
+
+    private func speed(_ title: String, direction: String, value: Double?) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: direction).foregroundStyle(NodePalette.success)
+            Text(title).foregroundStyle(NodePalette.muted)
+            Text(NetworkReport.Rates.format(value)).monospacedDigit().fontWeight(.medium)
+        }.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @MainActor private func watchLocal() async {
+        local = nil
+        guard !sleeping else { return }
+        let monitor = NWPathMonitor()
+        monitor.start(queue: .main)
+        defer { monitor.cancel() }
+        var previous = LinkCounters()
+        while !Task.isCancelled {
+            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            let path = monitor.currentPath
+            let current = LinkCounters()
+            local = path.status == .satisfied ? current.rates(since: previous) : nil
+            previous = current
+            if path.status != .satisfied { pathLabel = "无可用路由" }
+            else if path.usesInterfaceType(.wifi) { pathLabel = "Wi-Fi" }
+            else if path.usesInterfaceType(.wiredEthernet) { pathLabel = "以太网" }
+            else { pathLabel = "网络可用" }
+        }
+    }
+
+    @MainActor private func watchRemote() async {
+        remote = nil
+        guard !sleeping else { return }
+        while !Task.isCancelled {
+            do {
+                guard let saved = try NodeKeychain.load(for: server.origin) else { throw NodeError.authentication }
+                let client = NodeClient(origin: server.origin, cookies: saved.cookies)
+                let report = try await client.networkReport(using: server.backend)
+                guard !Task.isCancelled else { return }
+                if report.fresh(at: .now) {
+                    remote = report.network
+                    serverLabel = report.tailscale?.online.map { $0 ? "Tailscale 在线" : "Tailscale 离线" } ?? "遥测可达"
+                } else {
+                    serverLabel = "数据已过期"
+                    remote = nil
+                }
+            } catch {
+                guard !Task.isCancelled else { return }
+                remote = nil
+                if case NodeError.authentication = error { serverLabel = "请刷新登录" }
+                else { serverLabel = "遥测不可用" }
+            }
+            do { try await Task.sleep(for: .seconds(10)) } catch { return }
+        }
     }
 }
 #endif

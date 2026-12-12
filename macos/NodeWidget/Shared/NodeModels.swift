@@ -135,3 +135,27 @@ enum NodeWidgetState: Equatable {
         }
     }
 }
+
+// Read only the network fields from the existing telemetry response.
+struct NetworkReport: Decodable {
+    struct Rates: Decodable {
+        let rx: Double?
+        let tx: Double?
+
+        static func format(_ rate: Double?) -> String {
+            guard let rate, rate.isFinite, rate >= 0 else { return "—" }
+            if rate >= 1_000_000 { return String(format: "%.1f MB/s", rate / 1_000_000) }
+            if rate >= 1000 { return String(format: "%.1f KB/s", rate / 1000) }
+            return String(format: "%.0f B/s", rate)
+        }
+    }
+
+    struct Tailnet: Decodable { let online: Bool? }
+    let network: Rates?
+    let tailscale: Tailnet?
+    let updated: Double
+
+    func fresh(at time: Date) -> Bool {
+        (-30...60).contains(time.timeIntervalSince1970 - updated)
+    }
+}

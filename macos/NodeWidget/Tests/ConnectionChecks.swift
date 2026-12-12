@@ -25,6 +25,17 @@ enum ConnectionChecks {
         precondition(Settings(connection: connection, demo: true).activeConnection == nil)
         precondition(!Settings().canReuseCredentials(for: server.absoluteString))
         precondition(Settings().activeConnection == nil)
-        print("Saved connection checks passed")
+        let payload = #"{"updated":100,"network":{"rx":2048,"tx":0},"tailscale":{"online":true}}"#
+        let report = try JSONDecoder().decode(NetworkReport.self, from: Data(payload.utf8))
+        precondition(report.network?.rx == 2048 && report.network?.tx == 0)
+        precondition(report.tailscale?.online == true)
+        precondition(report.fresh(at: Date(timeIntervalSince1970: 110)))
+        precondition(!report.fresh(at: Date(timeIntervalSince1970: 161)))
+        let absent = try JSONDecoder().decode(NetworkReport.self, from: Data(#"{"updated":101}"#.utf8))
+        precondition(absent.network == nil && absent.tailscale == nil)
+        precondition(NetworkReport.Rates.format(nil) == "—")
+        precondition(NetworkReport.Rates.format(0) == "0 B/s")
+        precondition(NetworkReport.Rates.format(-1) == "—")
+        print("Saved connection and network checks passed")
     }
 }

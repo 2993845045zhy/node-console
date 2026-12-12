@@ -27,6 +27,7 @@ final class SetupModel: ObservableObject {
         }
     }
 
+    var activeServer: NodeConnection? { configuration.activeConnection }
     var origin: URL? { configuration.connection?.origin }
     var showsForm: Bool { origin == nil || editing || state == .signIn }
     var canReuse: Bool { state != .signIn && configuration.canReuseCredentials(for: address) }
@@ -239,8 +240,8 @@ struct SetupView: View {
                 .frame(width: 300, alignment: .leading)
                 preview
             }
-            if let host = model.origin?.host, model.state != .paused {
-                SSHHealth(host: host).id(host)
+            if let server = model.activeServer, let host = server.origin.host {
+                SSHHealth(host: host, server: server).id(server.origin)
             }
         }
         .padding(.horizontal, 28).padding(.bottom, 28).padding(.top, 36)
