@@ -77,7 +77,10 @@ final class SetupModel: ObservableObject {
             snapshot = data
             state = data.expiredAt > .now ? .live : .stale
             try? NodeStorage.cache(data, for: connection)
-            if let previous, previous != url { try? NodeKeychain.remove(for: previous) }
+            if let previous, previous != url {
+                try? NodeKeychain.remove(for: previous)
+                if previous.host != url.host, let host = previous.host { SSHHealth.forget(host) }
+            }
             reloadWidget()
         } catch {
             message = error.localizedDescription
@@ -134,6 +137,7 @@ final class SetupModel: ObservableObject {
             try NodeKeychain.remove(for: origin)
             guard apply(.init()) else { return }
             NodeStorage.clearSnapshot()
+            if let host = origin.host { SSHHealth.forget(host) }
             snapshot = nil
             state = .setup
             edit(false)
@@ -234,6 +238,9 @@ struct SetupView: View {
                 }
                 .frame(width: 300, alignment: .leading)
                 preview
+            }
+            if let host = model.origin?.host, model.state != .paused {
+                SSHHealth(host: host).id(host)
             }
         }
         .padding(.horizontal, 28).padding(.bottom, 28).padding(.top, 36)

@@ -33,3 +33,8 @@ jobs:
         run: |
           swiftc Shared/NodeModels.swift Shared/NodeStorage.swift Tests/ConnectionChecks.swift -o "$RUNNER_TEMP/connection-checks"
           "$RUNNER_TEMP/connection-checks"
+      - name: Check SSH uptime calculations
+        working-directory: macos/NodeWidget
+        run: |
+          swiftc -D STATS_ONLY App/SSHHealth.swift Tests/SSHChecks.swift -o "$RUNNER_TEMP/ssh-checks"
+          "$RUNNER_TEMP/ssh-checks"

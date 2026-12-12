@@ -43,6 +43,15 @@ cd macos/NodeWidget
 
 Apple 的 [App Groups 共享容器](https://developer.apple.com/documentation/BundleResources/Entitlements/com.apple.security.application-groups)和 [WidgetKit 刷新机制](https://developer.apple.com/documentation/widgetkit/keeping-a-widget-up-to-date/)。
 
+## SSH 连接质量
+
+在配套应用的工作站页面开启 **SSH 检测**。保持窗口打开，应用每 30 秒从 Mac 连接当前控制台主机的 TCP 22 端口，等待 SSH 服务标识，5 秒超时。检测不发送账号或密码，也不会建立登录会话。服务端可能记录这些未登录连接。如果控制台使用代理，或 SSH 位于另一台主机或端口，结果无法代表实际 SSH 目标。
+
+- 最近和平均响应时间包含地址解析、建连及等待服务标识的时间，平均值只计算成功样本。成功率按成功样本占全部样本的比例计算。
+- 统计最近 24 小时内从成功到失败的次数。连续失败只算一次，首次检测就失败不算断联。中断时长从失败样本估算到恢复或最后一次检测。两次采样之间的短暂断线可能漏记。
+- 时间线每格代表一分钟。橙色表示至少一次失败，灰色表示没有检测。暂停、退出和休眠造成的采样空档不计入时长。
+- 统计只保存在 Mac 本地，按主机区分。关闭开关会停止采样，忘记工作站会移除历史记录。检测不跟踪现有 SSH 终端会话，失败也可能由 SSH 服务停机或访问策略引起。
+
 ## 验证
 
 在 Xcode 选择 **Node Console** scheme，打开 `App/NodeCompanion.swift` 的 Canvas，可以用原生 SwiftUI 查看两种尺寸和深浅配色，核对正常读数、0%、100%、历史数据和没有 GPU 的工作站。随包的设计预览图使用示例数据。
