@@ -182,6 +182,7 @@ struct SetupView: View {
     @Environment(\.scenePhase) private var phase
     @State private var wide = true
     @State private var confirmingForget = false
+    private let panelHeight: CGFloat = 267
 
     private var statusColor: Color {
         switch model.state {
@@ -298,8 +299,9 @@ struct SetupView: View {
 
     private var dashboard: some View {
         let paused = model.state == .paused
-        return VStack(alignment: .leading, spacing: 16) {
+        return VStack(alignment: .leading, spacing: 0) {
             Text("我的工作站").font(.system(size: 21, weight: .bold))
+            Spacer(minLength: 16)
             if let origin = model.origin {
                 HStack(spacing: 11) {
                     Image(systemName: "server.rack").font(.system(size: 18))
@@ -314,12 +316,15 @@ struct SetupView: View {
                     }.lineLimit(1).truncationMode(.middle)
                 }.help(origin.absoluteString)
             }
+            Spacer(minLength: 16)
             VStack(spacing: 12) {
                 row("key", "自动登录", "系统钥匙串")
                 Divider()
                 row("clock", "上次采样", paused ? "已暂停" : (model.snapshot?.sampledAt.formatted(date: .abbreviated, time: .shortened) ?? "暂无数据"))
             }
-            .padding(14).background(NodePalette.panel, in: RoundedRectangle(cornerRadius: 14))
+            .padding(.horizontal, 14).padding(.vertical, 19)
+            .background(NodePalette.panel, in: RoundedRectangle(cornerRadius: 14))
+            Spacer(minLength: 16)
             HStack(spacing: 10) {
                 if let origin = model.origin {
                     Button { openURL(origin) } label: { Label("打开控制台", systemImage: "arrow.up.right") }
@@ -334,6 +339,7 @@ struct SetupView: View {
                 .buttonStyle(ConsoleButton()).disabled(model.busy).frame(width: 116)
             }
         }
+        .frame(height: panelHeight)
     }
 
     private func row(_ symbol: String, _ title: String, _ value: String) -> some View {
@@ -365,7 +371,7 @@ struct SetupView: View {
             Text("右键点击桌面 → 编辑小组件 → 搜索「Node 工作站」")
                 .font(.system(size: 11.5)).foregroundStyle(NodePalette.muted)
         }
-        .frame(width: 329).padding(20)
+        .frame(width: 329).padding(20).frame(height: panelHeight)
         .background(NodePalette.track.opacity(0.68), in: RoundedRectangle(cornerRadius: 20))
     }
 }
