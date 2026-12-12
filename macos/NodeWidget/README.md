@@ -1,4 +1,15 @@
-# Node 工作站 · macOS 小组件
+<p align="center">
+  <img src="App/Assets.xcassets/AppIcon.appiconset/icon_256@1x.png" width="96" height="96" alt="Node 工作站图标">
+</p>
+
+<h1 align="center">Node 工作站 · macOS 小组件</h1>
+
+<p align="center">
+  <a href="../../README.md">返回项目首页</a> ·
+  <a href="#在-mac-上构建">安装</a> ·
+  <a href="#连接与刷新">自动登录</a> ·
+  <a href="#网络与-ssh">网络监测</a>
+</p>
 
 ![小号和中号的深浅色设计预览，使用示例数据](Design-Preview.png)
 
@@ -44,6 +55,8 @@ cd macos/NodeWidget
 Apple 的 [App Groups 共享容器](https://developer.apple.com/documentation/BundleResources/Entitlements/com.apple.security.application-groups)和 [WidgetKit 刷新机制](https://developer.apple.com/documentation/widgetkit/keeping-a-widget-up-to-date/)。
 
 ## 网络与 SSH
+
+![网络与 SSH 面板设计预览，使用示例数据](Network-Preview.png)
 
 开启应用底部的监测开关后，可以并排查看两端的下载和上传速率。Mac 每 2 秒计算一次本机启用的 en 系列网卡流量，并显示系统当前网络路径。工作站每 10 秒左右通过已登录的 HTTPS 接口读取服务器网卡流量及 Tailscale 运行状态。Mac 的采样数据不会上传。
 
