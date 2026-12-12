@@ -1,0 +1,44 @@
+# Node 工作站 · macOS 小组件
+
+![小号和中号的深浅色设计预览，使用示例数据](Design-Preview.png)
+
+Node 的 macOS 桌面与通知中心小组件沿用网页监控中心的布局。小号并排展示 CPU 和 GPU 占用率，缺少读数时由内存或磁盘补位。中号固定展示 CPU、GPU、内存和磁盘，底部可查看模型状态和 GPU 温度。细条表示本次采样的占用率。缺失的数值用横线表示。
+
+点按已连接的小组件可打开 Node 网站。点按待连接、演示或需登录的小组件可打开配套应用。
+
+## 在 Mac 上构建
+
+需要 macOS 14 Sonoma 或更高版本、带 macOS 14 或更新 SDK 的 Xcode，以及可用于本地签名的 Apple Developer 团队。
+
+1. 下载或克隆 [Node Console](https://github.com/2993845045zhy/node-console)，在 Xcode 中打开 `macos/NodeWidget/NodeWidget.xcodeproj`。
+2. 在 **Node Console** 和 **NodeConsoleWidget** 两个 target 的 **Signing & Capabilities** 里选择同一个 Team。项目会用团队 ID 生成共享组 `<TeamID>.nodeconsole.widgets`。若 bundle ID 已被占用，可在项目的 Build Settings 中修改 `NODE_BUNDLE_ID`。
+3. 选择 **Node Console** scheme 和 **My Mac**，然后按 ⌘R 运行。
+4. 在配套应用输入 Node 网站的 HTTPS 地址及现有 Node 登录密码，点击 **连接**。支持独立版 Node Console 的密码登录，以及现有 Homepage 版 Node 的密码登录。首次使用也可先打开 **演示** 查看示例数据。
+5. 在桌面右键选择 **编辑小组件**，搜索 **Node 工作站**，拖入小号或中号。
+
+知道 Team ID 时，也可以在仓库根目录运行以下命令。将 `YOUR_TEAM_ID` 换成自己的团队 ID。
+
+```bash
+cd macos/NodeWidget
+./build.sh YOUR_TEAM_ID
+```
+
+图库未显示时，可从 Xcode 的 **Products** 打开 Node Console.app 的 Finder 位置，将该应用复制到 **Applications** 后打开，再进入图库。
+
+## 连接与刷新
+
+- 使用 Node 正式的 HTTPS 地址，例如 Tailscale Serve 提供的域名。通过 Tailscale 访问时，Mac 也需要连接对应 Tailnet。
+- 登录密码及会话 Cookie 保存在 macOS 钥匙串。应用组共享连接地址和最近一次的指标摘要，使用相同签名团队时小组件可以在配套应用关闭后请求刷新。
+- 小组件每次成功读取现有 Node 的遥测接口，向 WidgetKit 请求约 15 分钟后刷新。系统会根据运行条件调度。配套应用中的 **刷新** 可以主动重新读取。
+- 保留上一次成功的摘要，连接失效时标明历史数据或需登录。断开连接会清除该连接的钥匙串记录和本地摘要。
+- 两种尺寸都支持深浅配色。系统切换至单色或着色模式时，仍可根据文字识别连接状态。
+
+标题和主读数使用网页的 Outfit Black，英文标签和单位使用 Outfit Medium。两个字重由仓库中的 Outfit 可变字体生成，授权见 [OFL.txt](Shared/Fonts/OFL.txt)。中文使用系统字体。硬件与状态图标来自网页的 Strata SVG 图标集，授权见 [Strata-MIT.txt](Shared/Strata-MIT.txt)。配套应用和小组件扩展均已包含这些资源。
+
+Apple 的 [App Groups 共享容器](https://developer.apple.com/documentation/BundleResources/Entitlements/com.apple.security.application-groups)和 [WidgetKit 刷新机制](https://developer.apple.com/documentation/widgetkit/keeping-a-widget-up-to-date/)。
+
+## 验证
+
+在 Xcode 选择 **Node Console** scheme，打开 `App/NodeCompanion.swift` 的 Canvas，可以用原生 SwiftUI 查看两种尺寸和深浅配色，核对正常读数、0%、100%、历史数据和没有 GPU 的工作站。随包的设计预览图使用示例数据。
+
+GitHub Actions 在 macOS 上执行无签名构建，检查配套应用和扩展是否能一起编译。签名、钥匙串共享和桌面显示需要在自己的 Mac 上验证。

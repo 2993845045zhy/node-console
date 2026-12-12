@@ -8,3 +8,13 @@ config.json
 *.key
 *.log
 dist/
+
+# Xcode
+macos/NodeWidget/.build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+macos/**/.DS_Store
+macos/**/*.mobileprovision
+macos/**/*.provisionprofile
+macos/**/*.p12

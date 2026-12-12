@@ -1,0 +1,30 @@
+name: Build macOS widget
+
+on:
+  push:
+    paths:
+      - 'macos/NodeWidget/**'
+      - '.github/workflows/macos-widget.yml'
+  pull_request:
+    paths:
+      - 'macos/NodeWidget/**'
+      - '.github/workflows/macos-widget.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  widget:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the app and its embedded WidgetKit extension
+        working-directory: macos/NodeWidget
+        run: |
+          xcodebuild -project NodeWidget.xcodeproj -scheme "Node Console" \
+            -configuration Release -destination 'platform=macOS' \
+            -derivedDataPath "$RUNNER_TEMP/NodeBuild" CODE_SIGNING_ALLOWED=NO build
+          test -x "$RUNNER_TEMP/NodeBuild/Build/Products/Release/Node Console.app/Contents/PlugIns/NodeConsoleWidget.appex/Contents/MacOS/NodeConsoleWidget"
