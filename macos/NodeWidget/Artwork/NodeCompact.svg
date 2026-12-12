@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+<linearGradient id="base" x2="0" y2="1">
+  <stop offset="0" stop-color="#354047"/>
+  <stop offset="0.5" stop-color="#1b2227"/>
+  <stop offset="1" stop-color="#101518"/>
+</linearGradient>
+<linearGradient id="rim" x2="0" y2="1">
+  <stop offset="0" stop-color="#647177"/>
+  <stop offset="0.3333333333333333" stop-color="#343d41"/>
+  <stop offset="0.6666666666666666" stop-color="#161d21"/>
+  <stop offset="1" stop-color="#090d0f"/>
+</linearGradient>
+<linearGradient id="a" x2="0.35" y2="1">
+  <stop offset="0" stop-color="#bcffe5"/>
+  <stop offset="0.5" stop-color="#58f3ba"/>
+  <stop offset="1" stop-color="#22d599"/>
+</linearGradient>
+<filter id="blur" x="-30%" y="-50%" width="160%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>
+
+</defs>
+<path d="M512 100 H598 C697 100 754 100 802 125 C844 146 878 180 899 222 C924 270 924 327 924 426 V598 C924 697 924 754 899 802 C878 844 844 878 802 899 C754 924 697 924 598 924 H426 C327 924 270 924 222 899 C180 878 146 844 125 802 C100 754 100 697 100 598 V426 C100 327 100 270 125 222 C146 180 180 146 222 125 C270 100 327 100 426 100Z" fill="#040b11" opacity=".30" transform="translate(0 16)" filter="url(#blur)"/>
+<path d="M512 100 H598 C697 100 754 100 802 125 C844 146 878 180 899 222 C924 270 924 327 924 426 V598 C924 697 924 754 899 802 C878 844 844 878 802 899 C754 924 697 924 598 924 H426 C327 924 270 924 222 899 C180 878 146 844 125 802 C100 754 100 697 100 598 V426 C100 327 100 270 125 222 C146 180 180 146 222 125 C270 100 327 100 426 100Z" fill="url(#base)" stroke="url(#rim)" stroke-width="6"/>
+<path fill="url(#a)" d="M461 206Q512 180 563 206L794 324Q853 355 794 386L563 504Q512 530 461 504L230 386Q171 355 230 324Z"/>
+<path fill="#32d9a1" d="M255 451L461 557Q512 583 563 557L769 451L794 464Q853 495 794 526L563 644Q512 670 461 644L230 526Q171 495 230 464Z"/>
+<path fill="#14bc91" d="M255 591L461 697Q512 723 563 697L769 591L794 604Q853 635 794 666L563 784Q512 810 461 784L230 666Q171 635 230 604Z"/>
+</svg>
