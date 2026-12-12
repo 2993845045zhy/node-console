@@ -5,6 +5,17 @@ enum NodeStorage {
     struct Configuration: Codable {
         var connection: NodeConnection?
         var demo = false
+        // Missing in the first release. Existing installations should resume automatically.
+        var paused: Bool?
+
+        var activeConnection: NodeConnection? {
+            demo || paused == true ? nil : connection
+        }
+
+        func canReuseCredentials(for address: String) -> Bool {
+            guard let origin = connection?.origin else { return false }
+            return (try? NodeConnection.origin(from: address)) == origin
+        }
     }
 
     private struct CachedSnapshot: Codable {
@@ -115,12 +126,14 @@ enum NodeKeychain {
         return try JSONDecoder().decode(NodeCredential.self, from: data)
     }
 
-    static func save(_ credential: NodeCredential, for origin: URL) throws {
+    static func save(_ credential: NodeCredential, for origin: URL, allowInsert: Bool = true) throws {
         var request = try query(for: origin)
         let update = [kSecValueData as String: try JSONEncoder().encode(credential)]
         let status = SecItemUpdate(request as CFDictionary, update as CFDictionary)
         if status == errSecSuccess { return }
         guard status == errSecItemNotFound else { throw NodeError.keychain(status) }
+        // An in-flight widget refresh must never recreate a forgotten password.
+        guard allowInsert else { return }
         request.merge(update) { _, new in new }
         request[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         let result = SecItemAdd(request as CFDictionary, nil)

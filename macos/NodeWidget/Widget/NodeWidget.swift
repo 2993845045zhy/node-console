@@ -21,6 +21,8 @@ struct NodeProvider: TimelineProvider {
         let configuration = NodeStorage.configuration()
         if configuration.demo {
             completion(placeholder(in: context))
+        } else if configuration.paused == true {
+            completion(NodeEntry(date: .now, snapshot: nil, state: .paused, url: nil))
         } else if let connection = configuration.connection {
             let snapshot = NodeStorage.cached(for: connection)
             let state: NodeWidgetState = snapshot.map { $0.expiredAt > .now ? .live : .stale } ?? .offline
@@ -34,6 +36,11 @@ struct NodeProvider: TimelineProvider {
         let configuration = NodeStorage.configuration()
         if configuration.demo {
             completion(Timeline(entries: [placeholder(in: context)], policy: .never))
+            return
+        }
+        if configuration.paused == true {
+            let paused = NodeEntry(date: .now, snapshot: nil, state: .paused, url: nil)
+            completion(Timeline(entries: [paused], policy: .never))
             return
         }
         guard let connection = configuration.connection else {
@@ -58,6 +65,10 @@ struct NodeProvider: TimelineProvider {
                 state = cached == nil ? .offline : .stale
             }
 
+            guard NodeStorage.configuration().activeConnection == connection else {
+                getTimeline(in: context, completion: completion)
+                return
+            }
             let now = Date()
             var entries = [NodeEntry(date: now, snapshot: snapshot, state: state, url: connection.origin)]
             if let snapshot, state == .live, snapshot.expiredAt > now {

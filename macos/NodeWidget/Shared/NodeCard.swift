@@ -25,7 +25,7 @@ enum NodePalette {
     }
 }
 
-private enum NodeType {
+enum NodeType {
     private static let black = register("NodeOutfit-Black")
     private static let medium = register("NodeOutfit-Medium")
 
@@ -119,7 +119,7 @@ struct NodeCard: View {
         case .live: return NodePalette.success
         case .stale, .signIn: return NodePalette.warning
         case .offline: return NodePalette.danger
-        case .demo, .setup: return muted
+        case .demo, .setup, .paused: return muted
         }
     }
 
@@ -268,14 +268,21 @@ struct NodeCard: View {
     }
 
     private var emptyState: some View {
-        let setup = state == .setup
+        let symbol: String
+        let text: String
+        switch state {
+        case .setup: (symbol, text) = ("server.rack", "连接工作站")
+        case .paused: (symbol, text) = ("pause.circle", "点按管理连接")
+        case .signIn: (symbol, text) = ("lock", "重新登录")
+        default: (symbol, text) = ("exclamationmark.circle", "无法连接工作站")
+        }
         return VStack(alignment: .leading, spacing: 6) {
             Spacer(minLength: 4)
-            Image(systemName: setup ? "server.rack" : (state == .signIn ? "lock" : "exclamationmark.circle"))
+            Image(systemName: symbol)
                 .font(.system(size: 18, weight: .medium))
                 .foregroundStyle(statusColor)
                 .accessibilityHidden(true)
-            Text(setup ? "连接工作站" : (state == .signIn ? "重新登录" : "无法连接工作站"))
+            Text(text)
                 .font(.system(size: 13, weight: .semibold))
         }
     }

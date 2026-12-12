@@ -109,6 +109,7 @@ final class NodeClient {
         let (_, response) = try await request("/api/auth/callback/credentials", form: [
             "password": password, "csrfToken": csrf, "callbackUrl": origin.absoluteString + "/", "json": "true"
         ])
+        if response.statusCode == 429 || response.statusCode >= 500 { throw NodeError.unavailable }
         guard (200..<400).contains(response.statusCode) else { throw NodeError.authentication }
     }
 
@@ -120,6 +121,7 @@ final class NodeClient {
             throw NodeError.unsupported
         }
         let (_, result) = try await request("/login", form: ["csrf": String(csrf), "password": password])
+        if result.statusCode == 429 || result.statusCode >= 500 { throw NodeError.unavailable }
         guard (300..<400).contains(result.statusCode) else { throw NodeError.authentication }
     }
 
@@ -141,14 +143,15 @@ final class NodeClient {
             snapshot = try await client.telemetry(using: connection.backend)
             credential.cookies = client.cookies
         } catch NodeError.authentication {
+            guard NodeStorage.configuration().activeConnection == connection else { throw CancellationError() }
             let loginClient = NodeClient(origin: connection.origin)
             try await loginClient.login(password: credential.password, using: connection.backend)
             snapshot = try await loginClient.telemetry(using: connection.backend)
             credential.cookies = loginClient.cookies
         }
-        let latest = NodeStorage.configuration()
-        if latest.connection == connection, !latest.demo {
-            try? NodeKeychain.save(credential, for: connection.origin)
+        if NodeStorage.configuration().activeConnection == connection,
+           let saved = try NodeKeychain.load(for: connection.origin), saved.password == credential.password {
+            try NodeKeychain.save(credential, for: connection.origin, allowInsert: false)
             try? NodeStorage.cache(snapshot, for: connection)
         }
         return snapshot

@@ -28,3 +28,8 @@ jobs:
             -configuration Release -destination 'platform=macOS' \
             -derivedDataPath "$RUNNER_TEMP/NodeBuild" CODE_SIGNING_ALLOWED=NO build
           test -x "$RUNNER_TEMP/NodeBuild/Build/Products/Release/Node Console.app/Contents/PlugIns/NodeConsoleWidget.appex/Contents/MacOS/NodeConsoleWidget"
+      - name: Check saved connections and credential scope
+        working-directory: macos/NodeWidget
+        run: |
+          swiftc Shared/NodeModels.swift Shared/NodeStorage.swift Tests/ConnectionChecks.swift -o "$RUNNER_TEMP/connection-checks"
+          "$RUNNER_TEMP/connection-checks"

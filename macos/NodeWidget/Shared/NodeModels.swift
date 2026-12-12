@@ -121,7 +121,7 @@ enum NodeError: LocalizedError {
 }
 
 enum NodeWidgetState: Equatable {
-    case setup, live, stale, offline, signIn, demo
+    case setup, live, stale, offline, signIn, demo, paused
 
     var label: String {
         switch self {
@@ -131,6 +131,7 @@ enum NodeWidgetState: Equatable {
         case .offline: return "暂不可达"
         case .signIn: return "需登录"
         case .demo: return "演示"
+        case .paused: return "已暂停"
         }
     }
 }
